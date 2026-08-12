@@ -1,0 +1,1254 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>منصة رصد اتجاهات المتعلمين نحو المدرسة</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<style>
+  :root{
+    --bg:#F6F4EE; --card:#FFFFFF; --navy:#1C2B4A; --navy2:#233A63;
+    --gold:#C7A339; --sage:#6E8B74; --rust:#B5533C; --ink:#22262E;
+    --sub:#6B7280; --line:#E7E3D8;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:'Segoe UI',Tahoma,Arial,sans-serif;}
+  .container{max-width:900px;margin:0 auto;padding:24px;}
+  .header{background:var(--navy);padding:20px 24px;display:flex;align-items:center;gap:12px;}
+  .header .logo{width:42px;height:42px;border-radius:12px;background:var(--gold);display:grid;place-items:center;font-size:20px;}
+  .header h1{color:#fff;font-size:15px;margin:0;font-weight:900;}
+  .header p{color:#B9C4DA;font-size:12px;margin:2px 0 0;font-weight:600;}
+  .navbar{background:var(--navy2);padding:0 24px;display:flex;align-items:center;gap:4px;overflow-x:auto;}
+  .navtab{background:transparent;border:none;color:#B9C4DA;padding:14px 12px;font-size:13px;font-weight:700;
+          cursor:pointer;border-bottom:3px solid transparent;white-space:nowrap;}
+  .navtab.active{color:#fff;border-bottom-color:var(--gold);}
+  .navtab:hover{color:#fff;}
+  .navspacer{margin-inline-start:auto;}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:20px;margin-bottom:16px;}
+  .btn{display:inline-flex;align-items:center;gap:6px;border:none;border-radius:10px;padding:10px 16px;
+       font-weight:700;font-size:13px;cursor:pointer;transition:filter .15s;}
+  .btn:hover{filter:brightness(1.1)}
+  .btn-primary{background:var(--navy);color:#fff;}
+  .btn-ghost{background:#EFEDE4;color:var(--navy);}
+  .btn-danger{background:#FBEAE5;color:var(--rust);}
+  .btn:disabled{opacity:.4;cursor:not-allowed}
+  input[type=text], input[type=number], input[type=email], input[type=password], textarea, select{
+    width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:10px;font-size:13px;
+    font-family:inherit;outline:none;background:#fff;color:var(--ink);
+  }
+  label.field-label{font-size:12px;font-weight:700;color:var(--sub);display:block;margin-bottom:6px;}
+  .pill{display:inline-flex;align-items:center;gap:4px;border-radius:999px;padding:4px 10px;font-size:11px;font-weight:700;}
+  .pill-navy{background:#EAF0FB;color:var(--navy);}
+  .pill-sage{background:#EAF1EA;color:#41573F;}
+  .pill-gold{background:#FBF3DD;color:#8A6C1D;}
+  .pill-rust{background:#FBEAE5;color:var(--rust);}
+  .row{display:flex;align-items:center;gap:10px;flex-wrap:wrap;}
+  .between{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;}
+  .muted{color:var(--sub);font-size:13px;}
+  .section-box{background:var(--bg);border-radius:12px;padding:12px;margin-top:10px;}
+  .qopt{border:1.5px solid var(--line);background:#fff;border-radius:8px;padding:8px 14px;
+        font-size:12px;font-weight:700;cursor:pointer;}
+  .qopt.selected{background:var(--navy);color:#fff;border-color:var(--navy);}
+  .gauge-wrap{position:relative;width:170px;height:170px;margin:0 auto;}
+  .gauge-center{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;}
+  .gauge-pct{font-size:34px;font-weight:900;color:var(--navy);}
+  .gauge-band{font-size:12px;font-weight:800;margin-top:2px;}
+  .bar-row{margin-bottom:10px;}
+  .bar-track{background:#EDEAE0;border-radius:8px;height:20px;overflow:hidden;margin-top:4px;}
+  .bar-fill{height:100%;border-radius:8px;transition:width .6s ease;}
+  .footer-note{text-align:center;color:var(--sub);font-size:11px;padding:18px;font-weight:600;}
+  a{color:var(--navy);}
+  .grid2{display:grid;grid-template-columns:1fr;gap:14px;}
+  @media(min-width:700px){.grid2{grid-template-columns:1fr 1fr;}}
+  table{width:100%;border-collapse:collapse;font-size:13px;}
+  th{padding:6px;background:var(--bg);text-align:center;}
+  th:first-child{text-align:right;}
+  td{padding:6px;text-align:center;border-bottom:1px solid var(--line);}
+  td:first-child{text-align:right;font-weight:700;}
+  @media print{
+    .no-print{display:none !important;}
+    body{background:#fff;}
+    .card{border:1px solid #ddd;break-inside:avoid;}
+  }
+</style>
+</head>
+<body>
+
+<!-- ============================================================
+  إعداد الاتصال بقاعدة البيانات (Supabase)
+  1) أنشئي مشروعًا مجانيًا في supabase.com
+  2) نفّذي أوامر SQL الموجودة في ملف SETUP.md المرفق لإنشاء الجداول
+  3) ضعي رابط المشروع والمفتاح العام (anon key) هنا تحت:
+============================================================= -->
+<script>
+  const SUPABASE_URL = "PUT_YOUR_SUPABASE_URL_HERE";
+  const SUPABASE_ANON_KEY = "PUT_YOUR_SUPABASE_ANON_KEY_HERE";
+</script>
+
+<div id="app"></div>
+
+<script>
+if (typeof pdfjsLib !== "undefined") {
+  pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+}
+
+const SCHOOL = {
+  name: "المتوسطة الأولى والثانية بالخبر",
+  platform: "منصة رصد اتجاهات المتعلمين نحو المدرسة",
+  principal: "نورة العتيبي",
+  deputy: "بنان عسيري",
+  adminStaff: "فوزية عسيري",
+};
+const LIKERT = [
+  { label: "ممتاز", score: 100 }, { label: "جيد جدًا", score: 85 },
+  { label: "جيد", score: 65 }, { label: "ضعيف", score: 30 },
+];
+const YESNO = [{ label: "نعم", score: 100 }, { label: "لا", score: 0 }];
+const QUESTION_TYPES = [
+  { id: "likert", label: "تقييم (ممتاز → ضعيف)" },
+  { id: "yesno", label: "نعم / لا" },
+  { id: "text", label: "إجابة نصية مفتوحة" },
+];
+const STATUS_LABEL = { not_started:"لم تبدأ", in_progress:"قيد التنفيذ", completed:"مكتملة", delayed:"متأخرة" };
+
+let sb = null;
+let configOk = SUPABASE_URL.startsWith("http") && SUPABASE_ANON_KEY.length > 20;
+if (configOk) sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+const app = document.getElementById("app");
+const uid = (p="id") => `${p}_${Date.now()}_${Math.random().toString(36).slice(2,8)}`;
+function esc(s){
+  return (s ?? "").toString()
+    .replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;")
+    .replace(/"/g,"&quot;").replace(/'/g,"&#39;");
+}
+function bandFor(pct){
+  if (pct>=90) return {label:"مرتفع جدًا", color:"#6E8B74"};
+  if (pct>=80) return {label:"مرتفع", color:"#C7A339"};
+  if (pct>=70) return {label:"متوسط", color:"#C08A3E"};
+  return {label:"يحتاج إلى تحسين", color:"#B5533C"};
+}
+
+/* ------------------------- App state ------------------------- */
+let state = { user:null, surveys:[], analyses:[], plans:[] };
+
+/* ------------------------- Data layer: surveys/responses ------------------------- */
+async function loadSurveys(){
+  const { data, error } = await sb.from("surveys").select("*").order("created_at",{ascending:false});
+  if (error) { console.error(error); return []; }
+  return data;
+}
+async function loadResponses(surveyId){
+  const { data, error } = await sb.from("responses").select("*").eq("survey_id", surveyId);
+  if (error) { console.error(error); return []; }
+  return data;
+}
+async function loadPublicSurvey(id){
+  const { data, error } = await sb.from("surveys").select("*").eq("id", id).eq("status","published").single();
+  if (error) return null;
+  return data;
+}
+async function insertResponse(surveyId, answers){
+  const { error } = await sb.from("responses").insert({ survey_id: surveyId, answers });
+  if (error) { console.error(error); return false; }
+  return true;
+}
+async function insertSurvey(survey){
+  const { data, error } = await sb.from("surveys").insert({
+    title: survey.title, anonymous: survey.anonymous, status: survey.status, sections: survey.sections
+  }).select().single();
+  if (error) { console.error(error); return null; }
+  return data;
+}
+async function updateSurvey(survey){
+  const { error } = await sb.from("surveys").update({
+    title: survey.title, anonymous: survey.anonymous, status: survey.status, sections: survey.sections
+  }).eq("id", survey.id);
+  if (error) console.error(error);
+}
+async function deleteSurvey(id){
+  await sb.from("responses").delete().eq("survey_id", id);
+  await sb.from("surveys").delete().eq("id", id);
+}
+
+/* ------------------------- Data layer: analyses (files) ------------------------- */
+async function loadAnalyses(){
+  const { data, error } = await sb.from("analyses").select("*").order("created_at",{ascending:false});
+  if (error) { console.error(error); return []; }
+  return data;
+}
+async function insertAnalysis(a){
+  const { data, error } = await sb.from("analyses").insert(a).select().single();
+  if (error) { console.error(error); return null; }
+  return data;
+}
+async function deleteAnalysis(id){
+  await sb.from("improvement_plans").delete().eq("source_ref", "analysis:"+id);
+  await sb.from("analyses").delete().eq("id", id);
+}
+
+/* ------------------------- Data layer: improvement plans ------------------------- */
+async function loadPlans(){
+  const { data, error } = await sb.from("improvement_plans").select("*").order("created_at",{ascending:false});
+  if (error) { console.error(error); return []; }
+  return data;
+}
+async function insertPlan(p){
+  const { data, error } = await sb.from("improvement_plans").insert(p).select().single();
+  if (error) { console.error(error); return null; }
+  return data;
+}
+async function updatePlan(p){
+  const { error } = await sb.from("improvement_plans").update(p).eq("id", p.id);
+  if (error) console.error(error);
+}
+async function deletePlan(id){
+  await sb.from("improvement_plans").delete().eq("id", id);
+}
+
+/* ------------------------- Survey templates ------------------------- */
+function emptyQuestion(){ return { id: uid("q"), text:"", type:"likert", required:true }; }
+function emptySection(){ return { id: uid("s"), title:"", questions:[emptyQuestion()] }; }
+function emptySurvey(){
+  return { id:null, title:"استبانة اتجاهات المتعلمين نحو المدرسة", anonymous:true, status:"draft",
+           sections:[emptySection()] };
+}
+
+/* ------------------------- Analysis (survey responses) ------------------------- */
+function scoreFor(q, v){
+  if (q.type==="likert") return LIKERT.find(o=>o.label===v)?.score;
+  if (q.type==="yesno") return YESNO.find(o=>o.label===v)?.score;
+  return null;
+}
+function computeAnalysis(survey, responses){
+  const sectionStats = survey.sections.map(sec=>{
+    let total=0,count=0;
+    const questionStats = sec.questions.map(q=>{
+      const answersForQ = responses.map(r=>r.answers[q.id]).filter(Boolean);
+      if (q.type==="text"){
+        return { id:q.id, text:q.text, type:q.type, n:answersForQ.length, samples:answersForQ.slice(0,3) };
+      }
+      const scores = answersForQ.map(v=>scoreFor(q,v)).filter(s=>s!==undefined && s!==null);
+      const avg = scores.length ? Math.round(scores.reduce((a,b)=>a+b,0)/scores.length) : null;
+      if (avg!==null){ total+=avg; count++; }
+      const options = q.type==="likert" ? LIKERT : YESNO;
+      const dist = options.map(o=>({label:o.label, n:answersForQ.filter(v=>v===o.label).length}));
+      return { id:q.id, text:q.text, type:q.type, avg, n:answersForQ.length, dist };
+    });
+    const pct = count ? Math.round(total/count) : null;
+    return { id:sec.id, title:sec.title, pct, questionStats };
+  });
+  const valid = sectionStats.filter(s=>s.pct!==null);
+  const overall = valid.length ? Math.round(valid.reduce((a,s)=>a+s.pct,0)/valid.length) : null;
+  return { sectionStats, overall, participants: responses.length };
+}
+function buildSummaryGeneric(title, participants, sections){
+  if (!sections.length) return "لا توجد بيانات كافية بعد لإجراء التحليل. سيظهر الملخص تلقائيًا بعد استقبال أول مشاركة.";
+  const overall = Math.round(sections.reduce((a,s)=>a+s.pct,0)/sections.length);
+  const band = bandFor(overall);
+  const sorted = [...sections].sort((a,b)=>b.pct-a.pct);
+  const top = sorted[0], bottom = sorted[sorted.length-1];
+  const weak = sections.filter(s=>s.pct<80);
+  let t = `أظهرت نتائج "${title}" أن الاتجاه العام جاء بمستوى ${band.label}، حيث بلغ المؤشر العام ${overall}%` +
+          (participants ? ` بمشاركة ${participants} طالبة.` : ".");
+  t += ` وقد حقق محور "${top.title}" أعلى النتائج بنسبة ${top.pct}%.`;
+  if (bottom.title !== top.title) t += ` بينما سجل محور "${bottom.title}" ${bottom.pct}%، مما يشير إلى وجود فرصة لتحسينه.`;
+  if (weak.length) t += ` يوصى بإنشاء خطط تحسين لـ ${weak.length} من المحاور التي لم تصل بعد إلى 80% فأكثر.`;
+  return t;
+}
+
+/* ============================ Shell: header / nav / footer ============================ */
+function header(){
+  return `
+    <div class="header">
+      <div class="logo">🏫</div>
+      <div>
+        <h1>${SCHOOL.platform}</h1>
+        <p>${SCHOOL.name}</p>
+      </div>
+    </div>`;
+}
+function navBar(active){
+  const tabs = [["surveys","الاستبانات"],["files","الملفات"],["plans","خطط التحسين"],["compare","المقارنات"],["reports","التقارير"]];
+  return `<div class="navbar no-print">
+    ${tabs.map(([k,l])=>`<button class="navtab ${active===k?'active':''}" onclick="goTab('${k}')">${l}</button>`).join("")}
+    <span class="navspacer"></span>
+    <button class="navtab" onclick="doLogout()">خروج</button>
+  </div>`;
+}
+function footer(){
+  return `<div class="footer-note">${SCHOOL.name} — ${SCHOOL.platform} — جميع الحقوق محفوظة</div>`;
+}
+function renderConfigMissing(){
+  app.innerHTML = `
+    <div class="container">
+      <div class="card">
+        <h2 style="color:var(--rust)">⚠ لم يتم ضبط الاتصال بقاعدة البيانات بعد</h2>
+        <p class="muted">افتحي هذا الملف بمحرر نصوص وضعي SUPABASE_URL و SUPABASE_ANON_KEY في أعلى الملف
+        (اتبعي خطوات ملف SETUP.md المرفق)، ثم أعيدي فتح الصفحة.</p>
+      </div>
+    </div>`;
+}
+async function goTab(tab){
+  if (tab==="surveys") return renderList();
+  if (tab==="files") return renderFiles();
+  if (tab==="plans") return renderPlans();
+  if (tab==="compare") return renderCompare({});
+  if (tab==="reports") return renderReportsHub();
+}
+
+/* ============================ Login ============================ */
+function renderLogin(err=""){
+  app.innerHTML = `
+    ${header()}
+    <div class="container" style="max-width:400px;padding-top:60px;">
+      <div class="card">
+        <h2 style="margin-top:0;color:var(--navy);font-size:16px;">تسجيل دخول المسؤولة</h2>
+        <p class="muted" style="margin-top:-8px;">للمديرة / الوكيلة / المساعد الإداري فقط</p>
+        <div style="margin-bottom:12px;">
+          <label class="field-label">البريد الإلكتروني</label>
+          <input type="email" id="login-email" placeholder="name@school.sa" />
+        </div>
+        <div style="margin-bottom:16px;">
+          <label class="field-label">كلمة المرور</label>
+          <input type="password" id="login-pass" />
+        </div>
+        ${err ? `<p style="color:var(--rust);font-size:12px;font-weight:700;">${esc(err)}</p>` : ""}
+        <button class="btn btn-primary" style="width:100%;justify-content:center;" onclick="doLogin()">دخول</button>
+        <p class="muted" style="margin-top:14px;font-size:11px;">
+          لإنشاء أول حساب: من لوحة تحكم Supabase → Authentication → Users → Add user.
+        </p>
+      </div>
+    </div>
+    ${footer()}
+  `;
+}
+async function doLogin(){
+  const email = document.getElementById("login-email").value.trim();
+  const pass = document.getElementById("login-pass").value;
+  const { data, error } = await sb.auth.signInWithPassword({ email, password: pass });
+  if (error) { renderLogin("بيانات الدخول غير صحيحة، حاولي مجددًا."); return; }
+  state.user = data.user;
+  await bootAdmin();
+}
+async function doLogout(){
+  await sb.auth.signOut();
+  state.user = null;
+  renderLogin();
+}
+
+/* ============================ Generic dashboard renderer ============================ */
+function renderDashboardBody(meta){
+  const sections = meta.sections || [];
+  if (!sections.length){
+    return `<div class="card muted" style="text-align:center;padding:40px;">لا توجد بيانات كافية لعرض التحليل.</div>`;
+  }
+  const overall = Math.round(sections.reduce((a,s)=>a+s.pct,0)/sections.length);
+  const band = bandFor(overall);
+  const c = 2*Math.PI*68, dash = (overall/100)*c;
+  const sorted = [...sections].sort((a,b)=>b.pct-a.pct);
+  const top = sorted[0], bottom = sorted[sorted.length-1];
+  const weak = sections.filter(s=>s.pct<80).sort((a,b)=>a.pct-b.pct);
+  const summary = buildSummaryGeneric(meta.title, meta.participants, sections);
+
+  const bars = sections.map(s=>{
+    const b = bandFor(s.pct);
+    return `<div class="bar-row"><div class="between"><strong style="font-size:13px;">${esc(s.title)}</strong><strong style="font-size:13px;color:${b.color}">${s.pct}%</strong></div>
+    <div class="bar-track"><div class="bar-fill" style="width:${s.pct}%;background:${b.color}"></div></div></div>`;
+  }).join("");
+
+  const strengths = sorted.slice(0,3).map(s=>`<div class="between" style="margin-bottom:6px;"><span>${esc(s.title)}</span><strong style="color:var(--sage)">${s.pct}%</strong></div>`).join("");
+  const weakList = weak.length===0 ? `<p class="muted">لا توجد محاور دون المستوى المستهدف 🎉</p>` :
+    weak.map(s=>`<div class="between" style="margin-bottom:6px;"><span>${esc(s.title)}</span>
+      <span class="row">
+        <strong style="color:var(--rust)">${s.pct}%</strong>
+        ${meta.sourceRef ? `<button class="btn btn-ghost" style="padding:4px 8px;font-size:11px;" onclick="openPlanFormPrefill('${encodeURIComponent(s.title)}',${s.pct},'${meta.sourceRef}')">➕ خطة تحسين</button>` : ""}
+      </span>
+    </div>`).join("");
+
+  let qDetailsHtml = "";
+  if (meta.questionDetails){
+    const blocks = sections.map(s=>{
+      const items = meta.questionDetails[s.id] || [];
+      if (!items.length) return "";
+      return `<details style="margin-bottom:8px;">
+        <summary style="cursor:pointer;font-weight:700;color:var(--navy);padding:8px;background:var(--bg);border-radius:8px;">${esc(s.title)} — ${s.pct}%</summary>
+        <div style="padding:10px 6px;">
+          ${items.map(q=>`<p style="font-weight:700;font-size:13px;margin-bottom:4px;">${esc(q.text)}</p>
+            ${q.type==='text'
+              ? `<p class="muted" style="font-size:12px;">${q.n} إجابة نصية</p>`
+              : `<div class="row" style="margin-bottom:10px;">${q.dist.map(d=>`<span class="pill pill-navy">${d.label}: ${d.n}</span>`).join("")}</div>`}
+          `).join("")}
+        </div>
+      </details>`;
+    }).join("");
+    qDetailsHtml = `<div class="card"><h3 style="color:var(--navy);margin-top:0;">تحليل الأسئلة حسب المحور</h3>${blocks}</div>`;
+  }
+
+  return `
+    <div class="grid2">
+      <div class="card" style="text-align:center;">
+        <p class="muted" style="font-weight:700;">مؤشر الاتجاه العام</p>
+        <div class="gauge-wrap">
+          <svg width="170" height="170" style="transform:rotate(-90deg)">
+            <circle cx="85" cy="85" r="68" fill="none" stroke="#EDEAE0" stroke-width="14"/>
+            <circle cx="85" cy="85" r="68" fill="none" stroke="${band.color}" stroke-width="14"
+              stroke-dasharray="${dash} ${c-dash}" stroke-linecap="round"/>
+          </svg>
+          <div class="gauge-center"><span class="gauge-pct">${overall}%</span><span class="gauge-band" style="color:${band.color}">${band.label}</span></div>
+        </div>
+      </div>
+      <div class="grid2">
+        <div class="card"><p class="muted">أعلى محور</p><strong>${esc(top.title)}</strong><p style="font-size:22px;font-weight:900;color:var(--sage)">${top.pct}%</p></div>
+        <div class="card"><p class="muted">أقل محور</p><strong>${esc(bottom.title)}</strong><p style="font-size:22px;font-weight:900;color:var(--rust)">${bottom.pct}%</p></div>
+        <div class="card"><p class="muted">إجمالي المشاركات</p><p style="font-size:22px;font-weight:900;">${meta.participants ?? "—"}</p></div>
+        <div class="card"><p class="muted">محاور تحتاج تحسين</p><p style="font-size:22px;font-weight:900;color:var(--rust)">${weak.length}</p></div>
+      </div>
+    </div>
+    <div class="card"><h3 style="color:var(--gold);margin-top:0;">✦ الملخص التنفيذي</h3><p>${esc(summary)}</p></div>
+    <div class="card"><h3 style="color:var(--navy);margin-top:0;">نتائج المحاور</h3>${bars}</div>
+    <div class="grid2">
+      <div class="card"><h3 style="color:var(--sage);margin-top:0;">✓ نقاط القوة</h3>${strengths}</div>
+      <div class="card"><h3 style="color:var(--rust);margin-top:0;">⚠ مؤشرات تحتاج تحسين</h3>${weakList}</div>
+    </div>
+    ${qDetailsHtml}
+  `;
+}
+
+/* ============================ SURVEYS TAB ============================ */
+async function renderList(){
+  state.surveys = await loadSurveys();
+  const counts = {};
+  for (const s of state.surveys){
+    const { count } = await sb.from("responses").select("*",{count:"exact",head:true}).eq("survey_id", s.id);
+    counts[s.id] = count || 0;
+  }
+  const items = state.surveys.map(s=>{
+    const qCount = s.sections.reduce((a,sec)=>a+sec.questions.length,0);
+    return `
+      <div class="card">
+        <div class="between">
+          <div>
+            <div class="row" style="margin-bottom:4px;">
+              <strong style="color:var(--navy);font-size:14px;">${esc(s.title)}</strong>
+              <span class="pill ${s.status==='published'?'pill-sage':'pill-navy'}">${s.status==='published'?'منشورة':'مسودة'}</span>
+              ${s.anonymous ? '<span class="pill pill-gold">مجهولة الهوية</span>' : ''}
+            </div>
+            <span class="muted">${s.sections.length} محاور · ${qCount} أسئلة · ${counts[s.id]} مشاركة</span>
+          </div>
+          <div class="row">
+            ${s.status==='published' ? `
+              <button class="btn btn-ghost" onclick="showLink('${s.id}')">🔗 الرابط</button>
+              <button class="btn btn-ghost" onclick="openResults('${s.id}')">📊 النتائج</button>
+            ` : ""}
+            <button class="btn btn-ghost" onclick="openEdit('${s.id}')">تحرير</button>
+            <button class="btn btn-danger" onclick="confirmDeleteSurvey('${s.id}')">حذف</button>
+          </div>
+        </div>
+      </div>`;
+  }).join("");
+
+  app.innerHTML = `
+    ${header()}${navBar('surveys')}
+    <div class="container">
+      <div class="between" style="margin-bottom:16px;">
+        <h2 style="color:var(--navy);margin:0;">الاستبانات</h2>
+        <button class="btn btn-primary" onclick="createSurvey()">+ إنشاء استبانة</button>
+      </div>
+      ${state.surveys.length===0 ? `<div class="card muted" style="text-align:center;padding:40px;">لا توجد استبانات بعد.</div>` : items}
+    </div>
+    ${footer()}
+    <div id="modal-root"></div>
+  `;
+}
+function showLink(id){
+  const link = `${location.origin}${location.pathname}?s=${id}`;
+  document.getElementById("modal-root").innerHTML = `
+    <div style="position:fixed;inset:0;background:rgba(28,43,74,.45);display:flex;align-items:center;justify-content:center;padding:16px;z-index:50;">
+      <div class="card" style="max-width:380px;width:100%;">
+        <h3 style="margin-top:0;color:var(--navy);">رابط الاستبانة للطالبات</h3>
+        <div style="background:var(--bg);border-radius:10px;padding:10px;font-size:12px;word-break:break-all;margin-bottom:14px;">${link}</div>
+        <div class="row">
+          <button class="btn btn-primary" onclick="navigator.clipboard.writeText('${link}');this.innerText='تم النسخ ✓'">نسخ الرابط</button>
+          <button class="btn btn-ghost" onclick="document.getElementById('modal-root').innerHTML=''">إغلاق</button>
+        </div>
+      </div>
+    </div>`;
+}
+function confirmDeleteSurvey(id){
+  document.getElementById("modal-root").innerHTML = `
+    <div style="position:fixed;inset:0;background:rgba(28,43,74,.45);display:flex;align-items:center;justify-content:center;padding:16px;z-index:50;">
+      <div class="card" style="max-width:340px;width:100%;">
+        <p style="font-weight:700;">هل تريدين حذف هذه الاستبانة وكل إجاباتها؟ هذا الإجراء لا يمكن التراجع عنه.</p>
+        <div class="row">
+          <button class="btn btn-danger" onclick="doDeleteSurvey('${id}')">حذف نهائيًا</button>
+          <button class="btn btn-ghost" onclick="document.getElementById('modal-root').innerHTML=''">تراجع</button>
+        </div>
+      </div>
+    </div>`;
+}
+async function doDeleteSurvey(id){
+  await sb.from("improvement_plans").delete().eq("source_ref", "survey:"+id);
+  await deleteSurvey(id);
+  renderList();
+}
+
+/* ---- builder ---- */
+let draftSurvey = null;
+function createSurvey(){ draftSurvey = emptySurvey(); renderBuilder(); }
+function openEdit(id){ draftSurvey = JSON.parse(JSON.stringify(state.surveys.find(s=>s.id===id))); renderBuilder(); }
+function renderBuilder(){
+  const s = draftSurvey;
+  const sectionsHtml = s.sections.map((sec, si)=>`
+    <div class="card">
+      <div class="between" style="margin-bottom:8px;">
+        <span class="pill pill-gold">المحور ${si+1}</span>
+        ${s.sections.length>1 ? `<button class="btn btn-danger" onclick="removeSection('${sec.id}')">حذف المحور</button>` : ""}
+      </div>
+      <input type="text" placeholder="اسم المحور" value="${esc(sec.title)}"
+        oninput="updateSectionTitle('${sec.id}', this.value)" style="font-weight:700;margin-bottom:10px;" />
+      ${sec.questions.map((q,qi)=>`
+        <div class="section-box">
+          <div class="row" style="align-items:flex-start;">
+            <span class="muted" style="width:18px;">${qi+1}.</span>
+            <input type="text" style="flex:1;min-width:180px;" placeholder="نص السؤال" value="${esc(q.text)}"
+              oninput="updateQuestion('${sec.id}','${q.id}',{text:this.value})" />
+            ${sec.questions.length>1 ? `<button class="btn btn-danger" onclick="removeQuestion('${sec.id}','${q.id}')">حذف</button>` : ""}
+          </div>
+          <div class="row" style="margin-top:8px;">
+            <select onchange="updateQuestion('${sec.id}','${q.id}',{type:this.value})" style="width:auto;">
+              ${QUESTION_TYPES.map(t=>`<option value="${t.id}" ${t.id===q.type?"selected":""}>${t.label}</option>`).join("")}
+            </select>
+            <label class="muted" style="font-size:12px;font-weight:700;">
+              <input type="checkbox" ${q.required?"checked":""} onchange="updateQuestion('${sec.id}','${q.id}',{required:this.checked})" /> إجباري
+            </label>
+          </div>
+        </div>
+      `).join("")}
+      <button class="btn btn-ghost" style="margin-top:10px;" onclick="addQuestion('${sec.id}')">+ إضافة سؤال</button>
+    </div>
+  `).join("");
+
+  const isReady = s.title.trim() && s.sections.every(sec=>sec.title.trim() && sec.questions.every(q=>q.text.trim()));
+
+  app.innerHTML = `
+    ${header()}${navBar('surveys')}
+    <div class="container">
+      <div class="between" style="margin-bottom:12px;">
+        <a href="javascript:void(0)" onclick="renderList()">→ رجوع للاستبانات</a>
+        <span class="pill ${s.status==='published'?'pill-sage':'pill-navy'}">${s.status==='published'?'منشورة':'مسودة'}</span>
+      </div>
+      <div class="card">
+        <label class="field-label">عنوان الاستبانة</label>
+        <input type="text" value="${esc(s.title)}" oninput="draftSurvey.title=this.value" style="font-weight:700;margin-bottom:10px;" />
+        <label class="muted" style="font-size:13px;font-weight:700;">
+          <input type="checkbox" ${s.anonymous?"checked":""} onchange="draftSurvey.anonymous=this.checked" />
+          استبانة مجهولة الهوية (موصى به)
+        </label>
+      </div>
+      ${sectionsHtml}
+      <button class="btn btn-ghost" style="width:100%;justify-content:center;margin-bottom:16px;" onclick="addSection()">+ إضافة محور جديد</button>
+      <div class="row">
+        <button class="btn btn-primary" ${isReady?"":"disabled"} onclick="saveAndPublish()">نشر الاستبانة</button>
+        <button class="btn btn-ghost" onclick="saveDraft()">حفظ كمسودة</button>
+        ${!isReady ? `<span class="muted" style="color:var(--rust);font-weight:700;">أكملي عنوان كل محور وأسئلته قبل النشر</span>` : ""}
+      </div>
+    </div>
+    ${footer()}
+  `;
+}
+function updateSectionTitle(sid, val){ draftSurvey.sections.find(x=>x.id===sid).title = val; }
+function updateQuestion(sid,qid,patch){
+  const q = draftSurvey.sections.find(x=>x.id===sid).questions.find(x=>x.id===qid);
+  Object.assign(q, patch);
+  renderBuilder();
+}
+function addSection(){ draftSurvey.sections.push(emptySection()); renderBuilder(); }
+function removeSection(sid){ draftSurvey.sections = draftSurvey.sections.filter(s=>s.id!==sid); renderBuilder(); }
+function addQuestion(sid){ draftSurvey.sections.find(s=>s.id===sid).questions.push(emptyQuestion()); renderBuilder(); }
+function removeQuestion(sid,qid){
+  const sec = draftSurvey.sections.find(s=>s.id===sid);
+  sec.questions = sec.questions.filter(q=>q.id!==qid);
+  renderBuilder();
+}
+async function persistDraft(newStatus){
+  if (newStatus) draftSurvey.status = newStatus;
+  if (!draftSurvey.id){
+    const created = await insertSurvey(draftSurvey);
+    if (created) draftSurvey.id = created.id;
+  } else {
+    await updateSurvey(draftSurvey);
+  }
+}
+async function saveDraft(){ await persistDraft(null); renderList(); }
+async function saveAndPublish(){ await persistDraft("published"); renderList(); }
+
+/* ---- survey results ---- */
+async function openResults(id){
+  const survey = state.surveys.find(s=>s.id===id);
+  const responses = await loadResponses(id);
+  const a = computeAnalysis(survey, responses);
+  const sections = a.sectionStats.filter(s=>s.pct!==null).map(s=>({id:s.id,title:s.title,pct:s.pct}));
+  const questionDetails = {};
+  a.sectionStats.forEach(s=> questionDetails[s.id]=s.questionStats);
+  const meta = { title:survey.title, participants:responses.length, sections, questionDetails, sourceRef:'survey:'+survey.id };
+  app.innerHTML = `${header()}${navBar('surveys')}
+    <div class="container">
+      <div class="between" style="margin-bottom:12px;">
+        <a href="javascript:void(0)" onclick="renderList()">→ رجوع للاستبانات</a>
+        <div class="row"><button class="btn btn-ghost" onclick="openReport('survey','${survey.id}')">📄 إنشاء تقرير</button><span class="pill pill-navy">${responses.length} مشاركة</span></div>
+      </div>
+      ${renderDashboardBody(meta)}
+    </div>${footer()}`;
+}
+
+/* ============================ FILES TAB ============================ */
+async function renderFiles(){
+  state.analyses = await loadAnalyses();
+  const items = state.analyses.map(a=>`
+    <div class="card">
+      <div class="between">
+        <div>
+          <strong style="color:var(--navy);font-size:14px;">${esc(a.title)}</strong>
+          <div class="muted" style="font-size:12px;">${a.file_name?('الملف: '+esc(a.file_name)+' · '):''}${(a.sections||[]).length} محاور${a.participants?(' · '+a.participants+' مشاركة'):''}</div>
+        </div>
+        <div class="row">
+          <button class="btn btn-ghost" onclick="openAnalysisResults('${a.id}')">📊 النتائج</button>
+          <button class="btn btn-danger" onclick="confirmDeleteAnalysis('${a.id}')">حذف</button>
+        </div>
+      </div>
+    </div>`).join("");
+
+  app.innerHTML = `${header()}${navBar('files')}
+    <div class="container">
+      <h2 style="color:var(--navy);">مركز البيانات والملفات</h2>
+      <div class="card">
+        <p class="muted" style="margin-top:0;">ارفعي ملف Excel أو CSV أو PDF يحتوي نتائج أو رصدًا سابقًا، وسيتم استخراج البيانات تلقائيًا مع مراجعة قبل الاعتماد. لن يتم اختراع أي رقم غير موجود في الملف.</p>
+        <div class="row">
+          <label class="btn btn-primary" style="cursor:pointer;">📁 رفع Excel / CSV
+            <input type="file" accept=".xlsx,.xls,.csv" style="display:none" onchange="handleExcelUpload(event)" />
+          </label>
+          <label class="btn btn-ghost" style="cursor:pointer;">📄 رفع PDF
+            <input type="file" accept=".pdf" style="display:none" onchange="handlePdfUpload(event)" />
+          </label>
+        </div>
+        <div id="upload-status" class="muted" style="margin-top:10px;font-size:12px;"></div>
+      </div>
+      ${items || `<div class="card muted" style="text-align:center;padding:30px;">لا توجد ملفات محلَّلة بعد.</div>`}
+    </div>${footer()}`;
+}
+
+async function handleExcelUpload(event){
+  const file = event.target.files[0];
+  if (!file) return;
+  const statusEl = document.getElementById("upload-status");
+  statusEl.innerText = "جارٍ قراءة الملف...";
+  try{
+    const buf = await file.arrayBuffer();
+    const wb = XLSX.read(buf, {type:"array"});
+    const sheet = wb.Sheets[wb.SheetNames[0]];
+    const rows = XLSX.utils.sheet_to_json(sheet, {defval:""});
+    if (!rows.length){ statusEl.innerText = "الملف فارغ أو غير مقروء."; return; }
+    renderExcelMapping(file.name, rows);
+  } catch(e){
+    console.error(e);
+    statusEl.innerText = "تعذرت قراءة الملف. تأكدي أنه بصيغة Excel أو CSV صحيحة.";
+  }
+}
+
+function renderExcelMapping(fileName, rows){
+  window.__uploadedRows = rows;
+  const headers = Object.keys(rows[0]||{});
+  const opts = headers.map(h=>`<option value="${esc(h)}">${esc(h)}</option>`).join("");
+  const optsNone = `<option value="">— بدون —</option>` + opts;
+
+  app.innerHTML = `${header()}${navBar('files')}
+    <div class="container">
+      <h2 style="color:var(--navy);">مراجعة بنية الملف: ${esc(fileName)}</h2>
+      <div class="card">
+        <p class="muted">تم العثور على ${rows.length} صف و${headers.length} عمود. حددي معنى الأعمدة قبل التحليل — إذا لم تكوني متأكدة، اختاري الأقرب وسنعرض لك النتيجة للمراجعة قبل الاعتماد.</p>
+        <label class="field-label">عمود المحور / القسم</label>
+        <select id="map-axis">${opts}</select>
+
+        <label class="field-label" style="margin-top:14px;">نوع بيانات النتيجة</label>
+        <select id="map-mode" onchange="toggleMappingMode()">
+          <option value="direct">يوجد عمود نسبة/نتيجة جاهز</option>
+          <option value="likert">أعمدة تقييم (ممتاز / جيد جدًا / جيد / ضعيف)</option>
+          <option value="yesno">أعمدة نعم / لا</option>
+        </select>
+
+        <div id="mode-direct" style="margin-top:10px;">
+          <label class="field-label">عمود النسبة/النتيجة</label>
+          <select id="map-pct">${opts}</select>
+        </div>
+        <div id="mode-likert" style="margin-top:10px;display:none;">
+          ${LIKERT.map((l,i)=>`<label class="field-label" style="margin-top:8px;">عمود "${l.label}"</label><select id="map-likert-${i}">${optsNone}</select>`).join("")}
+        </div>
+        <div id="mode-yesno" style="margin-top:10px;display:none;">
+          <label class="field-label">عمود "نعم"</label><select id="map-yes">${optsNone}</select>
+          <label class="field-label" style="margin-top:8px;">عمود "لا"</label><select id="map-no">${optsNone}</select>
+        </div>
+
+        <label class="field-label" style="margin-top:14px;">عمود عدد المشاركين (اختياري)</label>
+        <select id="map-count">${optsNone}</select>
+
+        <div class="row" style="margin-top:16px;">
+          <button class="btn btn-primary" onclick="previewExtraction('${esc(fileName).replace(/'/g,"\\'")}')">معاينة البيانات المستخرجة</button>
+          <button class="btn btn-ghost" onclick="renderFiles()">إلغاء</button>
+        </div>
+      </div>
+    </div>${footer()}`;
+  toggleMappingMode();
+}
+function toggleMappingMode(){
+  const mode = document.getElementById("map-mode").value;
+  document.getElementById("mode-direct").style.display = mode==="direct" ? "block":"none";
+  document.getElementById("mode-likert").style.display = mode==="likert" ? "block":"none";
+  document.getElementById("mode-yesno").style.display = mode==="yesno" ? "block":"none";
+}
+function computeFromMapping(rows, mapping){
+  const groups = {};
+  const warnings = [];
+  rows.forEach((row, idx)=>{
+    const axis = (row[mapping.axisCol] ?? "").toString().trim();
+    if (!axis){ warnings.push(`الصف ${idx+2}: لا يوجد اسم محور، تم تجاهله.`); return; }
+    let pct=null, n=null;
+    if (mapping.mode==="direct"){
+      let raw = parseFloat(row[mapping.pctCol]);
+      if (isNaN(raw)){ warnings.push(`الصف ${idx+2} (${axis}): قيمة النسبة غير صالحة، تم تجاهله.`); return; }
+      pct = raw<=1 ? raw*100 : raw;
+    } else if (mapping.mode==="likert"){
+      let total=0,count=0;
+      LIKERT.forEach((lv,i)=>{
+        const col = mapping.likertCols[i];
+        if (!col) return;
+        const v = parseFloat(row[col]);
+        if (!isNaN(v)){ total += v*lv.score; count += v; }
+      });
+      if (count===0){ warnings.push(`الصف ${idx+2} (${axis}): لا توجد قيم في أعمدة التقييم، تم تجاهله.`); return; }
+      pct = total/count; n = count;
+    } else if (mapping.mode==="yesno"){
+      const yesV = parseFloat(row[mapping.yesCol])||0;
+      const noV = parseFloat(row[mapping.noCol])||0;
+      const total = yesV+noV;
+      if (total===0){ warnings.push(`الصف ${idx+2} (${axis}): لا توجد قيم نعم/لا، تم تجاهله.`); return; }
+      pct = (yesV/total)*100; n = total;
+    }
+    if (mapping.countCol){ const cv = parseFloat(row[mapping.countCol]); if (!isNaN(cv)) n = cv; }
+    if (!groups[axis]) groups[axis] = { sum:0, weight:0, n:0 };
+    const w = n || 1;
+    groups[axis].sum += pct*w;
+    groups[axis].weight += w;
+    groups[axis].n += (n||0);
+  });
+  const sections = Object.keys(groups).map(title=>({
+    title, pct: Math.round(groups[title].sum/groups[title].weight), n: groups[title].n
+  }));
+  return { sections, warnings };
+}
+function previewExtraction(fileName){
+  const rows = window.__uploadedRows;
+  const mapping = {
+    axisCol: document.getElementById("map-axis").value,
+    mode: document.getElementById("map-mode").value,
+    pctCol: document.getElementById("map-pct")?.value,
+    likertCols: LIKERT.map((_,i)=>document.getElementById(`map-likert-${i}`)?.value),
+    yesCol: document.getElementById("map-yes")?.value,
+    noCol: document.getElementById("map-no")?.value,
+    countCol: document.getElementById("map-count")?.value,
+  };
+  const { sections, warnings } = computeFromMapping(rows, mapping);
+  renderExtractionReview(fileName, sections, warnings);
+}
+
+/* ---- shared review screen (used by Excel + PDF flows) ---- */
+function renderExtractionReview(fileName, sections, warnings){
+  window.__reviewSections = sections;
+  const rowsHtml = sections.map((s,i)=>`
+    <div class="row" style="margin-bottom:8px;">
+      <input type="text" value="${esc(s.title)}" oninput="window.__reviewSections[${i}].title=this.value" style="flex:2;" />
+      <input type="number" min="0" max="100" value="${s.pct}" oninput="window.__reviewSections[${i}].pct=parseFloat(this.value)||0" style="width:90px;" />
+      <span class="muted" style="width:60px;">${s.n?('ن='+s.n):''}</span>
+      <button class="btn btn-danger" onclick="removeReviewRow(${i}, '${esc(fileName).replace(/'/g,"\\'")}')">حذف</button>
+    </div>`).join("");
+  const warnHtml = warnings.length ? `<div class="card" style="background:#FBF3DD;border-color:#E9D48A;">
+    <strong style="color:#8A6C1D;">⚠ تنبيهات المراجعة</strong>
+    <ul style="margin:8px 0 0;padding-inline-start:20px;font-size:12px;color:#6B5B22;">
+      ${warnings.map(w=>`<li>${esc(w)}</li>`).join("")}
+    </ul></div>` : "";
+
+  app.innerHTML = `${header()}${navBar('files')}
+    <div class="container">
+      <h2 style="color:var(--navy);">مراجعة البيانات المستخرجة</h2>
+      <p class="muted">تم اكتشاف البيانات التالية، يرجى مراجعتها وتعديلها إذا لزم قبل التحليل. لن يتم اختراع أي رقم غير موجود في الملف.</p>
+      ${warnHtml}
+      <div class="card">
+        ${sections.length ? rowsHtml : `<p class="muted">لم يتم استخراج أي محاور تلقائيًا. أضيفي صفوفًا يدويًا بالأسفل.</p>`}
+        <button class="btn btn-ghost" onclick="addReviewRow('${esc(fileName).replace(/'/g,"\\'")}')">+ إضافة محور يدويًا</button>
+      </div>
+      <div class="card">
+        <label class="field-label">عنوان التحليل</label>
+        <input type="text" id="analysis-title" value="${esc(fileName)}" />
+      </div>
+      <div class="row">
+        <button class="btn btn-primary" onclick="confirmAnalysis('${esc(fileName).replace(/'/g,"\\'")}')">اعتماد البيانات وبدء التحليل</button>
+        <button class="btn btn-ghost" onclick="renderFiles()">إلغاء</button>
+      </div>
+    </div>${footer()}`;
+}
+function addReviewRow(fileName){
+  window.__reviewSections.push({title:"", pct:0, n:0});
+  renderExtractionReview(fileName, window.__reviewSections, []);
+}
+function removeReviewRow(i, fileName){
+  window.__reviewSections.splice(i,1);
+  renderExtractionReview(fileName, window.__reviewSections, []);
+}
+async function confirmAnalysis(fileName){
+  const title = document.getElementById("analysis-title").value || fileName;
+  const sections = window.__reviewSections
+    .filter(s=>s.title.trim())
+    .map(s=>({ id: uid("sec"), title: s.title, pct: Math.max(0, Math.min(100, Math.round(s.pct))) }));
+  if (!sections.length){ alert("لا توجد محاور لحفظها. أضيفي محورًا واحدًا على الأقل."); return; }
+  const participants = Math.max(...window.__reviewSections.map(s=>s.n||0), 0) || null;
+  const created = await insertAnalysis({ source_type:"file", title, file_name: fileName, participants, sections, summary: null });
+  if (created) openAnalysisResults(created.id);
+}
+
+/* ---- PDF extraction ---- */
+async function handlePdfUpload(event){
+  const file = event.target.files[0];
+  if (!file) return;
+  const statusEl = document.getElementById("upload-status");
+  statusEl.innerText = "جارٍ قراءة ملف PDF...";
+  try{
+    const buf = await file.arrayBuffer();
+    const pdf = await pdfjsLib.getDocument({data:buf}).promise;
+    let text = "";
+    for (let i=1;i<=pdf.numPages;i++){
+      const page = await pdf.getPage(i);
+      const content = await page.getTextContent();
+      text += content.items.map(it=>it.str).join(" ") + "\n";
+    }
+    const candidates = extractAxisPercentPairs(text);
+    const warnings = candidates.length ? [] :
+      ["تعذر العثور على نسب تلقائيًا في نص الملف. إن كان الملف صورة ممسوحة ضوئيًا فهذا الإصدار لا يدعم OCR بعد — يرجى إدخال البيانات يدويًا أدناه اعتمادًا على محتوى الملف."];
+    renderExtractionReview(file.name, candidates, warnings);
+  } catch(e){
+    console.error(e);
+    statusEl.innerText = "تعذرت قراءة ملف PDF.";
+  }
+}
+function extractAxisPercentPairs(text){
+  const lines = text.split(/\n|(?<=\.)\s/).map(l=>l.trim()).filter(Boolean);
+  const re = /([\u0600-\u06FF][\u0600-\u06FF\s]{2,40}?)\s*[:\-–]?\s*(\d{1,3}(?:\.\d+)?)\s*%/;
+  const results = [];
+  lines.forEach(l=>{
+    const m = l.match(re);
+    if (m){
+      const pct = parseFloat(m[2]);
+      if (pct>=0 && pct<=100) results.push({ title: m[1].trim(), pct: Math.round(pct) });
+    }
+  });
+  return results;
+}
+
+/* ---- analysis (file) results ---- */
+async function openAnalysisResults(id){
+  const a = state.analyses.find(x=>x.id===id) || (await sb.from("analyses").select("*").eq("id",id).single()).data;
+  const meta = { title:a.title, participants:a.participants, sections:a.sections, questionDetails:null, sourceRef:"analysis:"+a.id };
+  app.innerHTML = `${header()}${navBar('files')}
+    <div class="container">
+      <div class="between" style="margin-bottom:12px;">
+        <a href="javascript:void(0)" onclick="renderFiles()">→ رجوع للملفات</a>
+        <button class="btn btn-ghost" onclick="openReport('analysis','${a.id}')">📄 إنشاء تقرير</button>
+      </div>
+      ${renderDashboardBody(meta)}
+    </div>${footer()}`;
+}
+async function confirmDeleteAnalysis(id){
+  if (!confirm("حذف هذا التحليل نهائيًا؟")) return;
+  await deleteAnalysis(id);
+  renderFiles();
+}
+
+/* ============================ PLANS TAB ============================ */
+async function renderPlans(){
+  state.plans = await loadPlans();
+  const items = state.plans.map(p=>{
+    const gap = ((p.target_pct||0)-(p.current_pct||0));
+    return `
+    <div class="card">
+      <div class="between">
+        <div style="flex:1;">
+          <div class="row" style="margin-bottom:4px;">
+            <strong style="color:var(--navy);">${esc(p.section_title)}</strong>
+            <span class="pill ${p.status==='delayed'?'pill-rust':p.status==='completed'?'pill-sage':p.status==='in_progress'?'pill-gold':'pill-navy'}">${STATUS_LABEL[p.status]||p.status}</span>
+          </div>
+          <div class="muted" style="font-size:12px;">الحالي: ${p.current_pct??'—'}% ← الهدف: ${p.target_pct??'—'}% (الفجوة ${gap.toFixed(0)} نقطة)</div>
+          <div class="bar-track" style="max-width:260px;margin-top:6px;"><div class="bar-fill" style="width:${p.progress_pct||0}%;background:var(--gold);"></div></div>
+        </div>
+        <div class="row">
+          <button class="btn btn-ghost" onclick="openPlanForm('${p.id}')">تحديث</button>
+          <button class="btn btn-danger" onclick="confirmDeletePlan('${p.id}')">حذف</button>
+        </div>
+      </div>
+    </div>`;
+  }).join("");
+
+  app.innerHTML = `${header()}${navBar('plans')}
+    <div class="container">
+      <div class="between" style="margin-bottom:12px;">
+        <h2 style="color:var(--navy);margin:0;">خطط التحسين</h2>
+        <button class="btn btn-primary" onclick="openPlanForm(null)">+ إنشاء خطة تحسين</button>
+      </div>
+      ${items || `<div class="card muted" style="text-align:center;padding:30px;">لا توجد خطط تحسين بعد. يمكن إنشاؤها من لوحة نتائج أي استبانة أو ملف عند وجود محور دون 80%.</div>`}
+    </div>${footer()}`;
+}
+function openPlanFormPrefill(encTitle, pct, ref){
+  openPlanForm({ section_title: decodeURIComponent(encTitle), current_pct: pct, source_ref: ref });
+}
+function openPlanForm(arg){
+  let plan;
+  if (typeof arg === "string") plan = state.plans.find(p=>p.id===arg);
+  else if (arg && typeof arg === "object") plan = { id:null, status:"not_started", progress_pct:0, target_pct:85, ...arg };
+  else plan = { id:null, status:"not_started", progress_pct:0, target_pct:85, section_title:"", current_pct:null, source_ref:null };
+  renderPlanForm(plan);
+}
+function renderPlanForm(plan){
+  const isNew = !plan.id;
+  app.innerHTML = `${header()}${navBar('plans')}
+    <div class="container" style="max-width:640px;">
+      <a href="javascript:void(0)" onclick="renderPlans()">→ رجوع لخطط التحسين</a>
+      <div class="card">
+        <h2 style="color:var(--navy);margin-top:0;">${isNew?"إنشاء":"تحديث"} خطة تحسين</h2>
+        <label class="field-label">المحور / المؤشر</label>
+        <input type="text" id="pf-title" value="${esc(plan.section_title||'')}" />
+        <div class="grid2" style="margin-top:10px;">
+          <div><label class="field-label">النتيجة الحالية %</label><input type="number" id="pf-current" value="${plan.current_pct??''}" /></div>
+          <div><label class="field-label">الهدف %</label><input type="number" id="pf-target" value="${plan.target_pct??85}" /></div>
+        </div>
+        <label class="field-label" style="margin-top:10px;">وصف المشكلة</label>
+        <textarea id="pf-problem" rows="2">${esc(plan.problem_desc||'')}</textarea>
+        <label class="field-label" style="margin-top:10px;">تحليل السبب المحتمل</label>
+        <textarea id="pf-cause" rows="2">${esc(plan.root_cause||'')}</textarea>
+        <label class="field-label" style="margin-top:10px;">الإجراء التحسيني</label>
+        <textarea id="pf-action" rows="2">${esc(plan.action||'')}</textarea>
+        <div class="grid2" style="margin-top:10px;">
+          <div><label class="field-label">المسؤولة</label><input type="text" id="pf-owner" value="${esc(plan.owner||'')}" /></div>
+          <div><label class="field-label">الفئة المستهدفة</label><input type="text" id="pf-target-group" value="${esc(plan.target_group||'')}" /></div>
+        </div>
+        <div class="grid2" style="margin-top:10px;">
+          <div><label class="field-label">المدة</label><input type="text" id="pf-duration" placeholder="مثال: فصل دراسي" value="${esc(plan.duration||'')}" /></div>
+          <div><label class="field-label">مؤشر النجاح</label><input type="text" id="pf-metric" value="${esc(plan.success_metric||'')}" /></div>
+        </div>
+        <div class="grid2" style="margin-top:10px;">
+          <div><label class="field-label">الحالة</label>
+            <select id="pf-status">
+              ${Object.entries(STATUS_LABEL).map(([v,l])=>`<option value="${v}" ${plan.status===v?'selected':''}>${l}</option>`).join("")}
+            </select>
+          </div>
+          <div><label class="field-label">نسبة الإنجاز %</label><input type="number" id="pf-progress" min="0" max="100" value="${plan.progress_pct??0}" /></div>
+        </div>
+        <label class="field-label" style="margin-top:10px;">ملاحظات</label>
+        <textarea id="pf-notes" rows="2">${esc(plan.notes||'')}</textarea>
+        <div class="row" style="margin-top:16px;">
+          <button class="btn btn-primary" onclick="savePlan('${plan.id||''}','${plan.source_ref||''}')">حفظ</button>
+          <button class="btn btn-ghost" onclick="renderPlans()">إلغاء</button>
+        </div>
+      </div>
+    </div>${footer()}`;
+}
+async function savePlan(id, sourceRef){
+  const p = {
+    section_title: document.getElementById("pf-title").value,
+    current_pct: parseFloat(document.getElementById("pf-current").value) || null,
+    target_pct: parseFloat(document.getElementById("pf-target").value) || null,
+    problem_desc: document.getElementById("pf-problem").value,
+    root_cause: document.getElementById("pf-cause").value,
+    action: document.getElementById("pf-action").value,
+    owner: document.getElementById("pf-owner").value,
+    target_group: document.getElementById("pf-target-group").value,
+    duration: document.getElementById("pf-duration").value,
+    success_metric: document.getElementById("pf-metric").value,
+    status: document.getElementById("pf-status").value,
+    progress_pct: parseInt(document.getElementById("pf-progress").value) || 0,
+    notes: document.getElementById("pf-notes").value,
+    updated_at: new Date().toISOString(),
+  };
+  if (id){ p.id = id; await updatePlan(p); }
+  else { p.source_ref = sourceRef || null; await insertPlan(p); }
+  renderPlans();
+}
+async function confirmDeletePlan(id){
+  if (!confirm("حذف هذه الخطة؟")) return;
+  await deletePlan(id);
+  renderPlans();
+}
+
+/* ============================ COMPARE TAB ============================ */
+async function getRecordSectionsAndMeta(type, id){
+  if (type==="survey"){
+    const survey = state.surveys.find(s=>s.id===id) || (await sb.from("surveys").select("*").eq("id",id).single()).data;
+    const responses = await loadResponses(id);
+    const a = computeAnalysis(survey, responses);
+    return { title: survey.title, sections: a.sectionStats.filter(s=>s.pct!==null).map(s=>({title:s.title,pct:s.pct})) };
+  } else {
+    const rec = state.analyses.find(x=>x.id===id) || (await sb.from("analyses").select("*").eq("id",id).single()).data;
+    return { title: rec.title, sections: (rec.sections||[]).map(s=>({title:s.title,pct:s.pct})) };
+  }
+}
+async function renderCompare(sel){
+  state.surveys = state.surveys.length ? state.surveys : await loadSurveys();
+  const analyses = await loadAnalyses();
+  const combined = [
+    ...state.surveys.map(s=>({type:"survey", id:s.id, label:"استبانة: "+s.title})),
+    ...analyses.map(a=>({type:"analysis", id:a.id, label:"ملف: "+a.title})),
+  ];
+  const optHtml = `<option value="">اختاري...</option>` + combined.map(c=>`<option value="${c.type}:${c.id}">${esc(c.label)}</option>`).join("");
+
+  let bodyHtml = "";
+  if (sel.a && sel.b){
+    const [ta,ia] = sel.a.split(":"); const [tb,ib] = sel.b.split(":");
+    const A = await getRecordSectionsAndMeta(ta,ia);
+    const B = await getRecordSectionsAndMeta(tb,ib);
+    const mapA = new Map(A.sections.map(s=>[s.title.trim(), s.pct]));
+    const mapB = new Map(B.sections.map(s=>[s.title.trim(), s.pct]));
+    const allTitles = [...new Set([...mapA.keys(), ...mapB.keys()])];
+    const rows = allTitles.map(t=>{
+      const va = mapA.has(t) ? mapA.get(t) : null;
+      const vb = mapB.has(t) ? mapB.get(t) : null;
+      const diff = (va!==null && vb!==null) ? (vb-va) : null;
+      return `<tr>
+        <td>${esc(t)}</td>
+        <td>${va!==null?va+'%':'—'}</td>
+        <td>${vb!==null?vb+'%':'—'}</td>
+        <td style="font-weight:800;color:${diff===null?'var(--sub)':diff>=0?'var(--sage)':'var(--rust)'}">${diff===null?'—':(diff>=0?'+':'')+diff.toFixed(0)}</td>
+      </tr>`;
+    }).join("");
+    const hasOverlap = allTitles.some(t=>mapA.has(t)&&mapB.has(t));
+    bodyHtml = `
+      <div class="card" style="overflow:auto;">
+        <table><thead><tr><th>المحور</th><th>${esc(A.title)}</th><th>${esc(B.title)}</th><th>الفرق</th></tr></thead>
+        <tbody>${rows}</tbody></table>
+      </div>
+      ${!hasOverlap ? `<div class="card muted">لا توجد محاور بنفس الاسم بين الاثنين — تأكدي من تطابق أسماء المحاور للمقارنة الدقيقة.</div>` : ""}
+    `;
+  }
+
+  app.innerHTML = `${header()}${navBar('compare')}
+    <div class="container">
+      <h2 style="color:var(--navy);">المقارنات</h2>
+      <div class="card">
+        <div class="grid2">
+          <div><label class="field-label">السجل الأول (مثال: قبل)</label><select id="cmp-a" onchange="onCompareChange()">${optHtml}</select></div>
+          <div><label class="field-label">السجل الثاني (مثال: بعد)</label><select id="cmp-b" onchange="onCompareChange()">${optHtml}</select></div>
+        </div>
+      </div>
+      ${bodyHtml}
+    </div>${footer()}`;
+  if (sel.a) document.getElementById("cmp-a").value = sel.a;
+  if (sel.b) document.getElementById("cmp-b").value = sel.b;
+}
+function onCompareChange(){
+  renderCompare({ a: document.getElementById("cmp-a").value, b: document.getElementById("cmp-b").value });
+}
+
+/* ============================ REPORTS TAB ============================ */
+async function renderReportsHub(){
+  state.surveys = state.surveys.length ? state.surveys : await loadSurveys();
+  const analyses = await loadAnalyses();
+  const combined = [
+    ...state.surveys.filter(s=>s.status==="published").map(s=>({type:"survey", id:s.id, label:s.title})),
+    ...analyses.map(a=>({type:"analysis", id:a.id, label:a.title})),
+  ];
+  const items = combined.map(c=>`
+    <div class="card"><div class="between">
+      <strong>${esc(c.label)}</strong>
+      <button class="btn btn-primary" onclick="openReport('${c.type}','${c.id}')">📄 إنشاء التقرير</button>
+    </div></div>`).join("");
+  app.innerHTML = `${header()}${navBar('reports')}
+    <div class="container">
+      <h2 style="color:var(--navy);">التقارير</h2>
+      ${items || `<div class="card muted" style="text-align:center;padding:30px;">لا توجد استبانات منشورة أو ملفات محلَّلة بعد لإنشاء تقرير عنها.</div>`}
+    </div>${footer()}`;
+}
+async function openReport(type, id){
+  let title, participants, sections, sourceRef;
+  if (type==="survey"){
+    const survey = state.surveys.find(s=>s.id===id);
+    const responses = await loadResponses(id);
+    const a = computeAnalysis(survey, responses);
+    title = survey.title; participants = responses.length;
+    sections = a.sectionStats.filter(s=>s.pct!==null).map(s=>({title:s.title,pct:s.pct}));
+    sourceRef = "survey:"+id;
+  } else {
+    const rec = (await loadAnalyses()).find(a=>a.id===id);
+    title = rec.title; participants = rec.participants; sections = rec.sections||[];
+    sourceRef = "analysis:"+id;
+  }
+  const allPlans = await loadPlans();
+  const linkedPlans = allPlans.filter(p=>p.source_ref===sourceRef);
+  renderReportPage({ title, participants, sections, linkedPlans });
+}
+function renderReportPage({ title, participants, sections, linkedPlans }){
+  const overall = sections.length ? Math.round(sections.reduce((a,s)=>a+s.pct,0)/sections.length) : null;
+  const band = overall!==null ? bandFor(overall) : null;
+  const weak = sections.filter(s=>s.pct<80).sort((a,b)=>a.pct-b.pct);
+  const strong = [...sections].sort((a,b)=>b.pct-a.pct).slice(0,3);
+  const summary = sections.length ? buildSummaryGeneric(title, participants, sections) : "لا توجد بيانات كافية.";
+  const today = new Date().toLocaleDateString("ar-SA");
+
+  const axisRows = sections.map(s=>`<tr><td>${esc(s.title)}</td><td>${s.pct}%</td></tr>`).join("");
+  const gapRows = weak.map(s=>`<tr><td>${esc(s.title)}</td><td>${s.pct}%</td><td>85%</td><td style="color:var(--rust);font-weight:800;">${(85-s.pct).toFixed(0)}</td></tr>`).join("");
+  const planRows = linkedPlans.map(p=>`<tr><td>${esc(p.section_title)}</td><td>${esc(p.action||'')}</td><td>${esc(p.owner||'')}</td><td>${STATUS_LABEL[p.status]||p.status}</td></tr>`).join("");
+
+  app.innerHTML = `
+    <div class="no-print">${header()}${navBar('reports')}</div>
+    <div class="container" id="report-container">
+      <div class="row no-print" style="margin-bottom:14px;">
+        <button class="btn btn-primary" onclick="window.print()">🖨 طباعة / تصدير PDF</button>
+        <button class="btn btn-ghost" onclick="renderReportsHub()">→ رجوع للتقارير</button>
+      </div>
+
+      <div class="card" style="text-align:center;">
+        <h1 style="color:var(--navy);margin-bottom:4px;">${SCHOOL.name}</h1>
+        <h2 style="color:var(--gold);margin-top:0;">${SCHOOL.platform}</h2>
+        <p style="font-weight:800;font-size:16px;">${esc(title)}</p>
+        <p class="muted">تاريخ التقرير: ${today}</p>
+      </div>
+
+      <div class="card">
+        <h3 style="color:var(--navy);margin-top:0;">الملخص التنفيذي</h3>
+        <p>${esc(summary)}</p>
+        ${overall!==null ? `<p><strong>المؤشر العام: ${overall}% — ${band.label}</strong> · عدد المشاركات: ${participants??'—'}</p>` : ""}
+      </div>
+
+      ${sections.length ? `<div class="card">
+        <h3 style="color:var(--navy);margin-top:0;">نتائج المحاور</h3>
+        <table><thead><tr><th>المحور</th><th>النسبة</th></tr></thead><tbody>${axisRows}</tbody></table>
+      </div>` : ""}
+
+      ${sections.length ? `<div class="grid2">
+        <div class="card"><h3 style="color:var(--sage);margin-top:0;">نقاط القوة</h3>${strong.map(s=>`<p>✓ ${esc(s.title)} — ${s.pct}%</p>`).join("")}</div>
+        <div class="card"><h3 style="color:var(--rust);margin-top:0;">المؤشرات التي تحتاج إلى تحسين</h3>${weak.length ? weak.map(s=>`<p>⚠ ${esc(s.title)} — ${s.pct}%</p>`).join("") : `<p class="muted">لا توجد</p>`}</div>
+      </div>` : ""}
+
+      ${weak.length ? `<div class="card">
+        <h3 style="color:var(--navy);margin-top:0;">تحليل الفجوة</h3>
+        <table><thead><tr><th>المحور</th><th>الحالي</th><th>الهدف</th><th>الفجوة</th></tr></thead><tbody>${gapRows}</tbody></table>
+      </div>` : ""}
+
+      ${linkedPlans.length ? `<div class="card">
+        <h3 style="color:var(--navy);margin-top:0;">خطة التحسين والإجراءات</h3>
+        <table><thead><tr><th>المحور</th><th>الإجراء</th><th>المسؤولة</th><th>الحالة</th></tr></thead><tbody>${planRows}</tbody></table>
+      </div>` : ""}
+
+      <div class="card">
+        <h3 style="color:var(--navy);margin-top:0;">التوصيات</h3>
+        ${weak.length ? `<p>يوصى بالتركيز على تحسين: ${weak.map(s=>esc(s.title)).join('، ')}، ووضع خطط تحسين قابلة للقياس ومتابعتها دوريًا.</p>` : `<p>الاستمرار في تعزيز نقاط القوة الحالية والمحافظة على مستوى الأداء.</p>`}
+      </div>
+
+      <div class="card" style="margin-top:30px;">
+        <h3 style="color:var(--navy);margin-top:0;text-align:center;">صفحة الاعتماد</h3>
+        <div class="grid2" style="margin-top:20px;">
+          <div style="text-align:center;"><p style="font-weight:700;">مديرة المدرسة: ${SCHOOL.principal}</p><p class="muted">التوقيع: ______________________</p></div>
+          <div style="text-align:center;"><p style="font-weight:700;">وكيلة المدرسة: ${SCHOOL.deputy}</p><p class="muted">التوقيع: ______________________</p></div>
+        </div>
+        <div style="text-align:center;margin-top:20px;"><p style="font-weight:700;">مساعد إداري: ${SCHOOL.adminStaff}</p><p class="muted">التوقيع: ______________________</p></div>
+      </div>
+
+      <p class="footer-note">${SCHOOL.name} — ${SCHOOL.platform} — جميع الحقوق محفوظة</p>
+    </div>
+  `;
+}
+
+/* ============================ STUDENT VIEW (public link) ============================ */
+let studentAnswers = {};
+async function bootStudent(surveyId){
+  const survey = await loadPublicSurvey(surveyId);
+  if (!survey){
+    app.innerHTML = `${header()}<div class="container"><div class="card" style="text-align:center;">
+      <h3 style="color:var(--rust)">الاستبانة غير متاحة</h3>
+      <p class="muted">قد تكون غير منشورة حاليًا أو انتهت مدتها.</p></div></div>`;
+    return;
+  }
+  studentAnswers = {};
+  window.__currentStudentSurvey = survey;
+  renderStudentForm(survey);
+}
+function renderStudentForm(survey, error=""){
+  const sectionsHtml = survey.sections.map((sec,si)=>`
+    <div class="card">
+      <h3 style="color:var(--gold);margin-top:0;">${si+1}. ${esc(sec.title)}</h3>
+      ${sec.questions.map(q=>{
+        const val = studentAnswers[q.id];
+        let control = "";
+        if (q.type==="likert"){
+          control = `<div class="row">${LIKERT.map(o=>`<button type="button" class="qopt ${val===o.label?'selected':''}" onclick="setAnswer('${q.id}','${o.label}')">${o.label}</button>`).join("")}</div>`;
+        } else if (q.type==="yesno"){
+          control = `<div class="row">${YESNO.map(o=>`<button type="button" class="qopt ${val===o.label?'selected':''}" onclick="setAnswer('${q.id}','${o.label}')">${o.label}</button>`).join("")}</div>`;
+        } else {
+          control = `<textarea rows="2" oninput="studentAnswers['${q.id}']=this.value">${esc(val||"")}</textarea>`;
+        }
+        return `<div style="margin-bottom:16px;">
+          <p style="font-weight:700;font-size:13px;margin-bottom:6px;">${esc(q.text)} ${q.required?'<span style="color:var(--rust)">*</span>':''}</p>
+          ${control}
+        </div>`;
+      }).join("")}
+    </div>
+  `).join("");
+
+  app.innerHTML = `${header()}
+    <div class="container" style="max-width:600px;">
+      <div style="text-align:center;margin-bottom:14px;">
+        <h2 style="color:var(--navy);margin-bottom:2px;">${esc(survey.title)}</h2>
+        ${survey.anonymous ? `<p style="color:var(--sage);font-weight:700;font-size:12px;">هذه الاستبانة مجهولة الهوية — إجاباتك سرية تمامًا.</p>` : ""}
+      </div>
+      ${sectionsHtml}
+      ${error ? `<p style="color:var(--rust);font-weight:700;text-align:center;">${esc(error)}</p>` : ""}
+      <div style="text-align:center;margin-top:10px;">
+        <button class="btn btn-primary" id="submit-btn" onclick="submitStudent()">إرسال الإجابات</button>
+      </div>
+    </div>${footer()}`;
+}
+function setAnswer(qid, val){ studentAnswers[qid] = val; renderStudentForm(window.__currentStudentSurvey); }
+async function submitStudent(){
+  const survey = window.__currentStudentSurvey;
+  for (const sec of survey.sections){
+    for (const q of sec.questions){
+      if (q.required && !studentAnswers[q.id]){ renderStudentForm(survey, "يرجى الإجابة عن جميع الأسئلة الإجبارية قبل الإرسال."); return; }
+    }
+  }
+  const btn = document.getElementById("submit-btn");
+  btn.disabled = true; btn.innerText = "جارٍ الإرسال...";
+  const ok = await insertResponse(survey.id, studentAnswers);
+  if (!ok){ renderStudentForm(survey, "حدث خطأ أثناء الإرسال، حاولي مرة أخرى."); return; }
+  app.innerHTML = `${header()}
+    <div class="container" style="max-width:420px;text-align:center;padding-top:60px;">
+      <div style="font-size:48px;">✅</div>
+      <h2 style="color:var(--navy);">تم تسجيل إجابتك بنجاح</h2>
+      <p class="muted">شكرًا لمشاركتك.</p>
+    </div>`;
+}
+
+/* ============================ BOOT ============================ */
+async function bootAdmin(){
+  state.surveys = await loadSurveys();
+  await renderList();
+}
+async function main(){
+  if (!configOk){ renderConfigMissing(); return; }
+  const params = new URLSearchParams(location.search);
+  const sParam = params.get("s");
+  if (sParam){ await bootStudent(sParam); return; }
+  const { data: { session } } = await sb.auth.getSession();
+  if (session){ state.user = session.user; await bootAdmin(); }
+  else { renderLogin(); }
+}
+main();
+</script>
+</body>
+</html>
